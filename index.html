@@ -89,7 +89,7 @@
                 <text x="195" y="95" fill="#171d3d" font-size="12" font-weight="bold" text-anchor="middle">A03</text>
                 <text x="265" y="95" fill="#171d3d" font-size="12" font-weight="bold" text-anchor="middle">IoT</text>
               </svg>
-              <h2 class="h6 fw-bold mb-1">Sistem Pemantauan &amp; Simulasi Parkir</h2>
+              <h2 class="h6 fw-bold mb-1">Sistem Pemantauan Parkir</h2>
               <p class="small opacity-75 mb-0">
                 Kontrol gerbang otomatis, sensor blok real-time, dan manajemen transaksi.
               </p>
@@ -163,14 +163,6 @@
                   <rect x="3" y="14" width="7" height="7" rx="1" />
                 </svg>
                 <span>Dashboard</span>
-              </button>
-
-              <button type="button" class="nav-link-custom" data-page="simulation">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1" />
-                  <polygon points="12 15 17 21 7 21 12 15" />
-                </svg>
-                <span>Simulasi IoT</span>
               </button>
 
               <button type="button" class="nav-link-custom" data-page="history">
@@ -272,7 +264,7 @@
                       <div>
                         <h2 class="h6 fw-bold text-ink mb-0">Denah Parkir Interaktif</h2>
                         <span class="text-muted" style="font-size: 11px">
-                          Klik blok slot untuk simulasi kendaraan masuk / keluar
+                          Klik blok slot untuk mengubah status parkir secara manual
                         </span>
                       </div>
                       <div class="d-flex gap-3 small text-muted">
@@ -382,22 +374,6 @@
                         </div>
                       </div>
                     </div>
-
-                    <!-- Tombol Simulasi Cepat -->
-                    <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top border-secondary border-opacity-10">
-                      <button type="button" id="dashSimCar" class="btn btn-navy btn-sm fw-bold">
-                        + Simulasi Mobil
-                      </button>
-                      <button type="button" id="dashSimMoto" class="btn btn-navy btn-sm fw-bold">
-                        + Simulasi Motor
-                      </button>
-                      <button type="button" id="dashSimExit" class="btn btn-red btn-sm fw-bold">
-                        - Keluarkan Acak
-                      </button>
-                      <button type="button" class="btn btn-light btn-sm fw-bold text-navy border" data-page="simulation">
-                        Buka Simulator Lengkap &rarr;
-                      </button>
-                    </div>
                   </div>
                 </div>
 
@@ -439,138 +415,7 @@
             </div>
 
             <!-- ===============================================================
-                 HALAMAN 2: SIMULASI PARKIR IOT
-                 =============================================================== -->
-            <div id="page-simulation" class="page-view d-none">
-              <div class="row g-3">
-                <!-- Visualisasi Arena & Serial Monitor -->
-                <div class="col-12 col-lg-7">
-                  <div class="glass-card p-3 h-100">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                      <div>
-                        <h2 class="h6 fw-bold text-ink mb-0">Visualisasi Gerbang &amp; Sensor Parkir</h2>
-                        <span class="text-muted" style="font-size: 11px">
-                          Klik slot pada denah untuk memicu sensor ultrasonik secara manual
-                        </span>
-                      </div>
-                      <span id="simSystemBadge" class="badge bg-green">Sistem Buka</span>
-                    </div>
-
-                    <!-- Arena Aspal Gelap -->
-                    <div class="sim-arena p-3 rounded-3 text-white">
-                      <div class="sim-road d-flex justify-content-between align-items-center gap-2 p-2 px-3 rounded-2 mb-3">
-                        <div class="gate-box text-center p-2 rounded-2">
-                          <span class="d-block mb-1" style="font-size: 10px">GERBANG MASUK</span>
-                          <div id="simBarrierIn" class="barrier-arm mx-auto my-1"></div>
-                          <span id="simPillIn" class="sensor-pill">SIAGA</span>
-                        </div>
-
-                        <div class="text-center small">
-                          <div class="text-light opacity-75" style="font-size: 11px">JALUR LINTASAN KENDARAAN</div>
-                          <strong id="simEmptySummary" class="fs-6">Tersedia 10 / 12 Slot</strong>
-                        </div>
-
-                        <div class="gate-box text-center p-2 rounded-2">
-                          <span class="d-block mb-1" style="font-size: 10px">GERBANG KELUAR</span>
-                          <div id="simBarrierOut" class="barrier-arm mx-auto my-1"></div>
-                          <span id="simPillOut" class="sensor-pill">SIAGA</span>
-                        </div>
-                      </div>
-
-                      <!-- 12 Slot Sensor Ultrasonik -->
-                      <div class="row g-2" id="simSlotGrid">
-                        <div class="col-4 col-sm-3"><div class="sim-slot-card" data-slot-id="A01"><div class="fw-bold small">A01 (Mobil)</div><div class="sim-icon my-1">🟢</div><div class="sim-meta">Sensor: Kosong</div></div></div>
-                        <div class="col-4 col-sm-3"><div class="sim-slot-card" data-slot-id="A02"><div class="fw-bold small">A02 (Mobil)</div><div class="sim-icon my-1">🟢</div><div class="sim-meta">Sensor: Kosong</div></div></div>
-                        <div class="col-4 col-sm-3"><div class="sim-slot-card" data-slot-id="A03"><div class="fw-bold small">A03 (Mobil)</div><div class="sim-icon my-1">🟢</div><div class="sim-meta">Sensor: Kosong</div></div></div>
-                        <div class="col-4 col-sm-3"><div class="sim-slot-card" data-slot-id="A04"><div class="fw-bold small">A04 (Mobil)</div><div class="sim-icon my-1">🟢</div><div class="sim-meta">Sensor: Kosong</div></div></div>
-                        <div class="col-4 col-sm-3"><div class="sim-slot-card" data-slot-id="A05"><div class="fw-bold small">A05 (Mobil)</div><div class="sim-icon my-1">🟢</div><div class="sim-meta">Sensor: Kosong</div></div></div>
-                        <div class="col-4 col-sm-3"><div class="sim-slot-card" data-slot-id="A06"><div class="fw-bold small">A06 (Mobil)</div><div class="sim-icon my-1">🟢</div><div class="sim-meta">Sensor: Kosong</div></div></div>
-                        <div class="col-4 col-sm-3"><div class="sim-slot-card occupied" data-slot-id="B01"><div class="fw-bold small">B01 (Motor)</div><div class="sim-icon my-1">🏍️</div><div class="sim-meta">L 5632 ZP</div></div></div>
-                        <div class="col-4 col-sm-3"><div class="sim-slot-card" data-slot-id="B02"><div class="fw-bold small">B02 (Motor)</div><div class="sim-icon my-1">🟢</div><div class="sim-meta">Sensor: Kosong</div></div></div>
-                        <div class="col-4 col-sm-3"><div class="sim-slot-card occupied" data-slot-id="B03"><div class="fw-bold small">B03 (Motor)</div><div class="sim-icon my-1">🏍️</div><div class="sim-meta">W 6874 NS</div></div></div>
-                        <div class="col-4 col-sm-3"><div class="sim-slot-card" data-slot-id="B04"><div class="fw-bold small">B04 (Motor)</div><div class="sim-icon my-1">🟢</div><div class="sim-meta">Sensor: Kosong</div></div></div>
-                        <div class="col-4 col-sm-3"><div class="sim-slot-card" data-slot-id="B05"><div class="fw-bold small">B05 (Motor)</div><div class="sim-icon my-1">🟢</div><div class="sim-meta">Sensor: Kosong</div></div></div>
-                        <div class="col-4 col-sm-3"><div class="sim-slot-card" data-slot-id="B06"><div class="fw-bold small">B06 (Motor)</div><div class="sim-icon my-1">🟢</div><div class="sim-meta">Sensor: Kosong</div></div></div>
-                      </div>
-                    </div>
-
-                    <!-- Serial Monitor ESP32 -->
-                    <div class="mt-3">
-                      <strong class="d-block small mb-1">Log Serial Monitor Mikrokontroler (ESP32):</strong>
-                      <div id="iotConsole" class="iot-console p-2 rounded-2"></div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Panel Kontrol Simulasi -->
-                <div class="col-12 col-lg-5">
-                  <div class="glass-card p-3 h-100">
-                    <h2 class="h6 fw-bold text-ink mb-3">Kontrol Simulasi Kendaraan</h2>
-
-                    <form id="simEntryForm">
-                      <div class="mb-2">
-                        <label for="simUserPreset" class="form-label small fw-semibold mb-1">
-                          Pilih Pengguna Terdaftar (Opsional)
-                        </label>
-                        <select id="simUserPreset" class="form-select form-select-sm"></select>
-                      </div>
-
-                      <div class="mb-2">
-                        <label for="simType" class="form-label small fw-semibold mb-1">Jenis Kendaraan</label>
-                        <select id="simType" class="form-select form-select-sm">
-                          <option value="Mobil">Mobil (Blok A)</option>
-                          <option value="Motor">Motor (Blok B)</option>
-                        </select>
-                      </div>
-
-                      <div class="mb-2">
-                        <label for="simPlate" class="form-label small fw-semibold mb-1">
-                          Plat Nomor (Kosongkan untuk acak)
-                        </label>
-                        <input id="simPlate" type="text" class="form-control form-control-sm" placeholder="Contoh: L 1234 AB" />
-                      </div>
-
-                      <div class="mb-3">
-                        <label for="simTargetSlot" class="form-label small fw-semibold mb-1">
-                          Target Blok (Opsional)
-                        </label>
-                        <select id="simTargetSlot" class="form-select form-select-sm"></select>
-                      </div>
-
-                      <div class="row g-2">
-                        <div class="col-6">
-                          <button type="submit" class="btn btn-green btn-sm w-100 fw-bold">Simulasi Masuk</button>
-                        </div>
-                        <div class="col-6">
-                          <button type="button" id="simExitBtn" class="btn btn-red btn-sm w-100 fw-bold">
-                            Simulasi Keluar
-                          </button>
-                        </div>
-                      </div>
-                    </form>
-
-                    <hr class="my-3" />
-
-                    <div class="mb-3">
-                      <label for="simExitSelect" class="form-label small fw-semibold mb-1">
-                        Keluarkan Kendaraan Spesifik
-                      </label>
-                      <div class="input-group input-group-sm">
-                        <select id="simExitSelect" class="form-select"></select>
-                        <button type="button" id="simSpecificExitBtn" class="btn btn-red fw-bold">Keluar</button>
-                      </div>
-                    </div>
-
-                    <button type="button" id="toggleAutoSim" class="btn btn-navy btn-sm w-100 fw-bold">
-                      &#9654; Jalankan Simulasi Otomatis
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- ===============================================================
-                 HALAMAN 3: RIWAYAT LOG TRANSAKSI
+                 HALAMAN 2: RIWAYAT LOG TRANSAKSI
                  =============================================================== -->
             <div id="page-history" class="page-view d-none">
               <div class="row g-2 mb-3">
@@ -624,7 +469,7 @@
             </div>
 
             <!-- ===============================================================
-                 HALAMAN 4: DATA PENGGUNA
+                 HALAMAN 3: DATA PENGGUNA
                  =============================================================== -->
             <div id="page-users" class="page-view d-none">
               <div class="row g-2 mb-2">
@@ -685,7 +530,7 @@
             </div>
 
             <!-- ===============================================================
-                 HALAMAN 5: PENGATURAN SISTEM
+                 HALAMAN 4: PENGATURAN SISTEM
                  =============================================================== -->
             <div id="page-settings" class="page-view d-none">
               <div class="row g-3">

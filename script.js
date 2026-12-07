@@ -13,13 +13,6 @@ const state = {
   tarifMobil: 5000,
   tarifMotor: 2000,
   gates: { in: false, out: false },
-  autoSimTimer: null,
-  iotLogs: [
-    "[19:20:15] SENSOR_B03: Objek terdeteksi (jarak 14cm) -> TERISI (W 6874 NS)",
-    "[19:15:00] GATE_IN: Palang masuk tertutup otomatis",
-    "[18:20:40] SENSOR_B01: Objek terdeteksi (jarak 12cm) -> TERISI (L 5632 ZP)",
-    "[18:00:00] MQTT_BROKER: Koneksi ESP32-Gateway (192.168.1.1) stabil",
-  ],
   slots: [
     { id: "A01", type: "Mobil", occupied: false, plate: "", vehicle: "", logId: null },
     { id: "A02", type: "Mobil", occupied: false, plate: "", vehicle: "", logId: null },
@@ -52,8 +45,7 @@ const state = {
 };
 
 // Instance Modal Bootstrap 5
-const userModalEl = document.getElementById("userModal");
-const userModalInstance = new bootstrap.Modal(userModalEl);
+const userModalInstance = new bootstrap.Modal(document.getElementById("userModal"));
 
 // ============================================================================
 // 2. FUNGSI PEMBANTU (HELPER)
@@ -72,7 +64,6 @@ function getTotalRevenue() {
     .reduce((sum, item) => sum + item.fee, 0);
 }
 
-// Membuat notifikasi Toast Bootstrap 5 menggunakan DOM murni
 function showToast(message, type = "success") {
   const container = document.getElementById("toastContainer");
   const bgMap = {
@@ -96,14 +87,7 @@ function showToast(message, type = "success") {
   toastEl.appendChild(wrapper);
   container.appendChild(toastEl);
 
-  setTimeout(() => {
-    toastEl.remove();
-  }, 3000);
-}
-
-function pushIotLog(text) {
-  state.iotLogs.unshift(`[${nowTime()}] ${text}`);
-  if (state.iotLogs.length > 35) state.iotLogs.pop();
+  setTimeout(() => toastEl.remove(), 3000);
 }
 
 function generateRandomPlate(type) {
@@ -119,6 +103,7 @@ function generateRandomPlate(type) {
       ? ["Avanza", "Brio", "Innova", "Xpander", "Civic", "Yaris"]
       : ["Beat", "Vario", "NMAX", "Scoopy", "PCX", "Aerox"];
   const model = models[Math.floor(Math.random() * models.length)];
+
   return {
     plate: `${prefix} ${num} ${suffix}`,
     vehicle: `${type} (${model})`,
@@ -126,7 +111,7 @@ function generateRandomPlate(type) {
 }
 
 // ============================================================================
-// 3. LOGIKA SIMULASI PARKIR IOT
+// 3. LOGIKA PARKIR & GERBANG
 // ============================================================================
 function pulseGate(gateKey) {
   state.gates[gateKey] = true;
@@ -134,131 +119,72 @@ function pulseGate(gateKey) {
   setTimeout(() => {
     state.gates[gateKey] = false;
     updateUI();
-  }, 1800);
+  }, 1500);
 }
 
-function simulateVehicleEntry({ type = "Mobil", plate = "", vehicle = "", slotId = "" } = {}) {
+function parkVehicle(slotId) {
   if (!state.systemOpen) {
-    showToast("Sistem sedang dalam mode Tutup Utama. Gerbang masuk terkunci.", "error");
-    pushIotLog("GATE_IN: Akses ditolak (Mode Sistem: Tutup Utama)");
-    updateUI();
-    return false;
+    showToast("Sistem sedang dalam mode Tutup Utama.", "error");
+    return;
   }
 
-  const targetSlot = slotId
-    ? state.slots.find((s) => s.id === slotId && !s.occupied)
-    : state.slots.find((s) => s.type === type && !s.occupied);
+  const slot = state.slots.find((s) => s.id === slotId && !s.occupied);
+  if (!slot) return;
 
-  if (!targetSlot) {
-    showToast(`Slot parkir untuk ${type} penuh!`, "warning");
-    pushIotLog(`GATE_IN: Slot ${type} penuh, kendaraan dialihkan.`);
-    updateUI();
-    return false;
-  }
-
-  const generated = generateRandomPlate(targetSlot.type);
-  const finalPlate = plate.trim().toUpperCase() || generated.plate;
-  const finalVehicle = vehicle.trim() || generated.vehicle;
-  const time = nowTime();
+  const { plate, vehicle } = generateRandomPlate(slot.type);
   const nextLogId = state.history.length ? Math.max(...state.history.map((h) => h.id)) + 1 : 1;
-  const fee = targetSlot.type === "Mobil" ? state.tarifMobil : state.tarifMotor;
+  const fee = slot.type === "Mobil" ? state.tarifMobil : state.tarifMotor;
 
-  targetSlot.occupied = true;
-  targetSlot.plate = finalPlate;
-  targetSlot.vehicle = finalVehicle;
-  targetSlot.logId = nextLogId;
+  slot.occupied = true;
+  slot.plate = plate;
+  slot.vehicle = vehicle;
+  slot.logId = nextLogId;
 
   state.history.unshift({
     id: nextLogId,
-    plate: finalPlate,
-    vehicle: finalVehicle,
-    slot: `Blok ${targetSlot.id}`,
-    entry: time,
+    plate,
+    vehicle,
+    slot: `Blok ${slot.id}`,
+    entry: nowTime(),
     exit: "-",
     fee,
     status: "Parking",
   });
 
-  pushIotLog(`GATE_IN: Palang terbuka -> ${finalPlate} masuk menuju ${targetSlot.id}`);
-  pushIotLog(`SENSOR_${targetSlot.id}: Jarak 11cm -> Status TERISI`);
   pulseGate("in");
-  showToast(`${finalPlate} masuk ke Blok ${targetSlot.id}`, "success");
-  return true;
+  showToast(`${plate} masuk ke Blok ${slot.id}`, "success");
 }
 
-function simulateVehicleExit(slotId = "") {
-  const occupiedSlots = state.slots.filter((s) => s.occupied);
-  if (!occupiedSlots.length) {
-    showToast("Tidak ada kendaraan yang sedang parkir.", "warning");
-    return false;
-  }
+function exitVehicle(slotId) {
+  const slot = state.slots.find((s) => s.id === slotId && s.occupied);
+  if (!slot) return;
 
-  const targetSlot = slotId
-    ? occupiedSlots.find((s) => s.id === slotId)
-    : occupiedSlots[Math.floor(Math.random() * occupiedSlots.length)];
+  const exitingPlate = slot.plate;
+  const fee = slot.type === "Mobil" ? state.tarifMobil : state.tarifMotor;
 
-  if (!targetSlot) return false;
-
-  const exitTime = nowTime();
-  const exitingPlate = targetSlot.plate;
-  const fee = targetSlot.type === "Mobil" ? state.tarifMobil : state.tarifMotor;
-
-  const logEntry = state.history.find((h) => h.id === targetSlot.logId);
+  const logEntry = state.history.find((h) => h.id === slot.logId);
   if (logEntry) {
-    logEntry.exit = exitTime;
+    logEntry.exit = nowTime();
     logEntry.fee = fee;
     logEntry.status = "Selesai";
   }
 
-  targetSlot.occupied = false;
-  targetSlot.plate = "";
-  targetSlot.vehicle = "";
-  targetSlot.logId = null;
+  slot.occupied = false;
+  slot.plate = "";
+  slot.vehicle = "";
+  slot.logId = null;
 
-  pushIotLog(`SENSOR_${targetSlot.id}: Jarak 185cm -> Status KOSONG`);
-  pushIotLog(`GATE_OUT: ${exitingPlate} keluar (${formatRupiah(fee)})`);
   pulseGate("out");
-  showToast(`${exitingPlate} keluar dari ${targetSlot.id} (+${formatRupiah(fee)})`, "success");
-  return true;
-}
-
-function toggleAutoSimulation() {
-  const btn = document.getElementById("toggleAutoSim");
-  if (state.autoSimTimer) {
-    clearInterval(state.autoSimTimer);
-    state.autoSimTimer = null;
-    btn.textContent = "▶ Jalankan Simulasi Otomatis";
-    btn.classList.replace("btn-warning", "btn-navy");
-    pushIotLog("SIMULATOR: Simulasi otomatis dihentikan.");
-    showToast("Simulasi otomatis dihentikan", "warning");
-    updateUI();
-    return;
-  }
-
-  btn.textContent = "⏹ Hentikan Simulasi Otomatis";
-  btn.classList.replace("btn-navy", "btn-warning");
-  showToast("Simulasi lalu lintas otomatis aktif!", "success");
-  pushIotLog("SIMULATOR: Mode otomatis dimulai.");
-
-  state.autoSimTimer = setInterval(() => {
-    const occupiedCount = state.slots.filter((s) => s.occupied).length;
-    const shouldEnter = occupiedCount < 4 || (occupiedCount < 10 && Math.random() > 0.42);
-    if (shouldEnter) {
-      simulateVehicleEntry({ type: Math.random() > 0.45 ? "Mobil" : "Motor" });
-    } else {
-      simulateVehicleExit();
-    }
-  }, 3500);
+  showToast(`${exitingPlate} keluar dari ${slot.id} (+${formatRupiah(fee)})`, "success");
 }
 
 // ============================================================================
-// 4. PEMBARUAN TAMPILAN DOM (TANPA STRING HTML)
+// 4. PEMBARUAN TAMPILAN DOM
 // ============================================================================
 function switchPage(page) {
   state.currentPage = page;
   const titles = {
     dashboard: ["Dashboard Admin", "Pemantauan Real Time - Sistem Parkir IoT"],
-    simulation: ["Simulasi Parkir IoT", "Uji Coba Sensor Ultrasonik, Palang Gerbang & Lalu Lintas Kendaraan"],
     history: ["Riwayat & Log Transaksi", "Catatan Waktu Masuk, Keluar, dan Pendapatan Parkir"],
     users: ["Data Pengguna", "Manajemen Data Pengendara dan Kendaraan Terdaftar"],
     settings: ["Pengaturan Sistem", "Konfigurasi Akun, Tarif Parkir, dan Perangkat Keras IoT"],
@@ -268,12 +194,10 @@ function switchPage(page) {
   document.getElementById("pageTitle").textContent = title;
   document.getElementById("pageSubtitle").textContent = subtitle;
 
-  // Tampilkan section halaman yang dipilih, sembunyikan yang lain
   document.querySelectorAll(".page-view").forEach((el) => {
     el.classList.toggle("d-none", el.id !== `page-${page}`);
   });
 
-  // Update tombol menu aktif di sidebar
   document.querySelectorAll("[data-page]").forEach((btn) => {
     if (btn.classList.contains("nav-link-custom")) {
       btn.classList.toggle("active", btn.dataset.page === page);
@@ -304,16 +228,15 @@ function updateUI() {
   // Statistik Dashboard
   const total = state.slots.length;
   const occupied = state.slots.filter((s) => s.occupied).length;
-  const available = total - occupied;
   const completedCount = state.history.filter((h) => h.status === "Selesai").length;
 
   document.getElementById("statTotal").textContent = total;
-  document.getElementById("statAvailable").textContent = available;
+  document.getElementById("statAvailable").textContent = total - occupied;
   document.getElementById("statOccupied").textContent = occupied;
   document.getElementById("dashRevenue").textContent = formatRupiah(getTotalRevenue());
   document.getElementById("dashCompletedCount").textContent = `Dari ${completedCount} transaksi selesai`;
 
-  // Status Gerbang Dashboard & Simulasi
+  // Status Gerbang Dashboard
   document.getElementById("gateInStatus").textContent = `Status: ${state.gates.in ? "Terbuka" : "Tertutup"}`;
   const btnGateIn = document.getElementById("btnGateIn");
   btnGateIn.textContent = state.gates.in ? "Tutup" : "Buka";
@@ -326,22 +249,7 @@ function updateUI() {
   btnGateOut.classList.toggle("btn-red", state.gates.out);
   btnGateOut.classList.toggle("btn-navy", !state.gates.out);
 
-  document.getElementById("simBarrierIn").classList.toggle("open", state.gates.in);
-  const pillIn = document.getElementById("simPillIn");
-  pillIn.textContent = state.gates.in ? "TERBUKA" : "SIAGA";
-  pillIn.classList.toggle("detect", state.gates.in);
-
-  document.getElementById("simBarrierOut").classList.toggle("open", state.gates.out);
-  const pillOut = document.getElementById("simPillOut");
-  pillOut.textContent = state.gates.out ? "TERBUKA" : "SIAGA";
-  pillOut.classList.toggle("detect", state.gates.out);
-
-  document.getElementById("simEmptySummary").textContent = `Tersedia ${available} / ${total} Slot`;
-  const simBadge = document.getElementById("simSystemBadge");
-  simBadge.textContent = state.systemOpen ? "Sistem Buka" : "Tutup Utama";
-  simBadge.className = `badge ${state.systemOpen ? "bg-green" : "bg-danger"}`;
-
-  // Update 12 Blok Slot Parkir (Dashboard & Simulasi)
+  // Update 12 Blok Slot Parkir
   state.slots.forEach((slot) => {
     const dashBlock = document.querySelector(`#dashboardSlotGrid [data-slot-id="${slot.id}"]`);
     if (dashBlock) {
@@ -351,56 +259,6 @@ function updateUI() {
       plateEl.textContent = slot.plate;
       plateEl.classList.toggle("d-none", !slot.occupied);
     }
-
-    const simBlock = document.querySelector(`#simSlotGrid [data-slot-id="${slot.id}"]`);
-    if (simBlock) {
-      simBlock.classList.toggle("occupied", slot.occupied);
-      simBlock.querySelector(".sim-icon").textContent = slot.occupied
-        ? slot.type === "Mobil"
-          ? "🚗"
-          : "🏍️"
-        : "🟢";
-      simBlock.querySelector(".sim-meta").textContent = slot.occupied ? slot.plate : "Sensor: Kosong";
-    }
-  });
-
-  // Update Dropdown di Halaman Simulasi
-  const presetSelect = document.getElementById("simUserPreset");
-  const currentPreset = presetSelect.value;
-  presetSelect.replaceChildren(new Option("-- Pengunjung Umum / Acak --", ""));
-  state.users
-    .filter((u) => u.status === "Aktif")
-    .forEach((u) => {
-      presetSelect.appendChild(new Option(`${u.name} - ${u.plate} (${u.vehicleType})`, u.id));
-    });
-  presetSelect.value = currentPreset;
-
-  const targetSlotSelect = document.getElementById("simTargetSlot");
-  targetSlotSelect.replaceChildren(new Option("Otomatis Sesuai Jenis", ""));
-  state.slots
-    .filter((s) => !s.occupied)
-    .forEach((s) => {
-      targetSlotSelect.appendChild(new Option(`Blok ${s.id} (${s.type})`, s.id));
-    });
-
-  const exitSelect = document.getElementById("simExitSelect");
-  const occupiedList = state.slots.filter((s) => s.occupied);
-  exitSelect.replaceChildren();
-  if (occupiedList.length) {
-    occupiedList.forEach((s) => {
-      exitSelect.appendChild(new Option(`${s.id} - ${s.plate} (${s.vehicle})`, s.id));
-    });
-  } else {
-    exitSelect.appendChild(new Option("Tidak ada kendaraan parkir", ""));
-  }
-
-  // Update Log Serial Monitor
-  const consoleEl = document.getElementById("iotConsole");
-  consoleEl.replaceChildren();
-  state.iotLogs.forEach((line) => {
-    const div = document.createElement("div");
-    div.textContent = line;
-    consoleEl.appendChild(div);
   });
 
   renderHistoryTable();
@@ -425,29 +283,20 @@ function renderHistoryTable() {
     visibleCount++;
     const tr = document.createElement("tr");
 
-    const cells = [
-      index + 1,
-      row.plate,
-      row.vehicle,
-      row.slot,
-      row.entry,
-      row.exit,
-      formatRupiah(row.fee),
-    ];
-
-    cells.forEach((val, idx) => {
-      const td = document.createElement("td");
-      if (idx === 1) {
-        const strong = document.createElement("strong");
-        strong.textContent = val;
-        td.appendChild(strong);
-      } else {
-        td.textContent = val;
+    [index + 1, row.plate, row.vehicle, row.slot, row.entry, row.exit, formatRupiah(row.fee)].forEach(
+      (val, idx) => {
+        const td = document.createElement("td");
+        if (idx === 1) {
+          const strong = document.createElement("strong");
+          strong.textContent = val;
+          td.appendChild(strong);
+        } else {
+          td.textContent = val;
+        }
+        tr.appendChild(td);
       }
-      tr.appendChild(td);
-    });
+    );
 
-    // Kolom Badge Status
     const statusTd = document.createElement("td");
     const badge = document.createElement("span");
     badge.className = `badge ${row.status === "Selesai" ? "bg-green" : "btn-navy"}`;
@@ -455,7 +304,6 @@ function renderHistoryTable() {
     statusTd.appendChild(badge);
     tr.appendChild(statusTd);
 
-    // Kolom Tombol Aksi
     const actionTd = document.createElement("td");
     if (row.status === "Parking") {
       const btn = document.createElement("button");
@@ -463,9 +311,7 @@ function renderHistoryTable() {
       btn.className = "btn btn-red btn-sm py-0 px-2 fw-bold";
       btn.style.fontSize = "11px";
       btn.textContent = "Selesaikan";
-      btn.addEventListener("click", () => {
-        simulateVehicleExit(row.slot.replace("Blok ", ""));
-      });
+      btn.addEventListener("click", () => exitVehicle(row.slot.replace("Blok ", "")));
       actionTd.appendChild(btn);
     } else {
       actionTd.textContent = "-";
@@ -497,12 +343,10 @@ function renderUsersTable() {
     visibleCount++;
     const tr = document.createElement("tr");
 
-    // No
     const tdNo = document.createElement("td");
     tdNo.textContent = index + 1;
     tr.appendChild(tdNo);
 
-    // Nama & Username
     const tdName = document.createElement("td");
     const strongName = document.createElement("strong");
     strongName.className = "d-block";
@@ -513,12 +357,10 @@ function renderUsersTable() {
     tdName.append(strongName, smallUser);
     tr.appendChild(tdName);
 
-    // Telepon
     const tdPhone = document.createElement("td");
     tdPhone.textContent = u.phone;
     tr.appendChild(tdPhone);
 
-    // Kendaraan & Plat
     const tdVeh = document.createElement("td");
     const divVeh = document.createElement("div");
     divVeh.textContent = `${u.vehicleType} (${u.vehicleName})`;
@@ -527,12 +369,10 @@ function renderUsersTable() {
     tdVeh.append(divVeh, strongPlate);
     tr.appendChild(tdVeh);
 
-    // Tanggal Terdaftar
     const tdReg = document.createElement("td");
     tdReg.textContent = u.registered;
     tr.appendChild(tdReg);
 
-    // Status
     const tdStatus = document.createElement("td");
     const badge = document.createElement("span");
     badge.className = `badge ${u.status === "Aktif" ? "bg-green" : "bg-danger"}`;
@@ -540,7 +380,6 @@ function renderUsersTable() {
     tdStatus.appendChild(badge);
     tr.appendChild(tdStatus);
 
-    // Aksi Edit & Hapus
     const tdAction = document.createElement("td");
     const btnGroup = document.createElement("div");
     btnGroup.className = "d-flex gap-1";
@@ -607,10 +446,6 @@ document.getElementById("loginForm").addEventListener("submit", (e) => {
 });
 
 document.getElementById("logoutBtn").addEventListener("click", () => {
-  if (state.autoSimTimer) {
-    clearInterval(state.autoSimTimer);
-    state.autoSimTimer = null;
-  }
   state.isAuthenticated = false;
   sessionStorage.removeItem("sp_auth");
   updateUI();
@@ -621,66 +456,24 @@ document.querySelectorAll("[data-page]").forEach((btn) => {
   btn.addEventListener("click", () => switchPage(btn.dataset.page));
 });
 
-// Klik langsung pada kotak slot parkir
+// Klik langsung pada kotak slot parkir di Dashboard
 document.querySelectorAll("[data-slot-id]").forEach((el) => {
   el.addEventListener("click", () => {
     const slotId = el.dataset.slotId;
     const slot = state.slots.find((s) => s.id === slotId);
     if (!slot) return;
-    if (slot.occupied) {
-      simulateVehicleExit(slotId);
-    } else {
-      simulateVehicleEntry({ type: slot.type, slotId });
-    }
+    slot.occupied ? exitVehicle(slotId) : parkVehicle(slotId);
   });
 });
 
-// Tombol Simulasi Cepat & Gerbang di Dashboard
-document.getElementById("dashSimCar").addEventListener("click", () => simulateVehicleEntry({ type: "Mobil" }));
-document.getElementById("dashSimMoto").addEventListener("click", () => simulateVehicleEntry({ type: "Motor" }));
-document.getElementById("dashSimExit").addEventListener("click", () => simulateVehicleExit());
-
+// Kontrol Gerbang di Dashboard
 document.querySelectorAll("[data-gate]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const gateKey = btn.dataset.gate;
     state.gates[gateKey] = !state.gates[gateKey];
-    pushIotLog(
-      `MANUAL_CTRL: Gerbang ${gateKey === "in" ? "1 (Masuk)" : "2 (Keluar)"} ${
-        state.gates[gateKey] ? "DIBUKA" : "DITUTUP"
-      }`
-    );
     updateUI();
   });
 });
-
-// Kontrol Halaman Simulasi IoT
-document.getElementById("simUserPreset").addEventListener("change", (e) => {
-  const user = state.users.find((u) => u.id === Number(e.target.value));
-  if (user) {
-    document.getElementById("simType").value = user.vehicleType;
-    document.getElementById("simPlate").value = user.plate;
-  } else {
-    document.getElementById("simPlate").value = "";
-  }
-});
-
-document.getElementById("simEntryForm").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const user = state.users.find((u) => u.id === Number(document.getElementById("simUserPreset").value));
-  simulateVehicleEntry({
-    type: document.getElementById("simType").value,
-    plate: document.getElementById("simPlate").value,
-    vehicle: user ? `${user.vehicleType} (${user.vehicleName})` : "",
-    slotId: document.getElementById("simTargetSlot").value,
-  });
-});
-
-document.getElementById("simExitBtn").addEventListener("click", () => simulateVehicleExit());
-document.getElementById("simSpecificExitBtn").addEventListener("click", () => {
-  const slotId = document.getElementById("simExitSelect").value;
-  if (slotId) simulateVehicleExit(slotId);
-});
-document.getElementById("toggleAutoSim").addEventListener("click", toggleAutoSimulation);
 
 // Filter Riwayat Log
 ["historySearch", "historyBlockFilter", "historyStatusFilter"].forEach((id) => {
@@ -787,15 +580,12 @@ document.getElementById("setInterval").addEventListener("change", (e) => {
 document.getElementById("systemModeToggle").addEventListener("change", (e) => {
   state.systemOpen = e.target.checked;
   document.getElementById("systemModeLabel").textContent = state.systemOpen ? "Buka Utama" : "Tutup Utama";
-  pushIotLog(`SYSTEM_MODE: Diubah menjadi ${state.systemOpen ? "BUKA UTAMA" : "TUTUP UTAMA"}`);
   showToast(`Mode sistem: ${state.systemOpen ? "Buka Utama" : "Tutup Utama"}`, "warning");
   updateUI();
 });
 
 document.getElementById("btnCalibrate").addEventListener("click", () => {
-  pushIotLog("CALIBRATION: Mengkalibrasi 12 sensor ultrasonik HC-SR04... OK");
   showToast("Kalibrasi seluruh sensor blok berhasil!", "success");
-  updateUI();
 });
 
 document.getElementById("btnRestart").addEventListener("click", () => {
@@ -803,7 +593,6 @@ document.getElementById("btnRestart").addEventListener("click", () => {
   const gwText = document.getElementById("setGatewayText");
   gwText.textContent = "Reconnecting...";
   gwText.classList.replace("text-green", "text-red");
-  pushIotLog("SYSTEM_REBOOT: Me-restart ESP32 Gateway...");
   showToast("Me-restart mikrokontroler IoT...", "warning");
   updateUI();
 
@@ -811,7 +600,6 @@ document.getElementById("btnRestart").addEventListener("click", () => {
     state.gatewayOnline = true;
     gwText.textContent = "Online (MQTT Connected)";
     gwText.classList.replace("text-red", "text-green");
-    pushIotLog("SYSTEM_BOOT: ESP32 Gateway kembali Online.");
     showToast("Mikrokontroler kembali Online!", "success");
     updateUI();
   }, 2000);
