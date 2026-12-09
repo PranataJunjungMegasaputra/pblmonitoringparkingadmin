@@ -224,7 +224,7 @@ body {
 }
 
 /* ==========================================================================
-   6. DENAH PARKIR
+   6. DENAH PARKIR & SIMULASI IOT
    ========================================================================== */
 .legend-dot {
   display: inline-block;
@@ -302,6 +302,87 @@ body {
 
 .parking-block.occupied .slot-type {
   color: #6b1418;
+}
+
+/* Arena Simulasi */
+.sim-arena {
+  background: #24293e;
+}
+
+.sim-road {
+  background: #323854;
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+}
+
+.gate-box {
+  min-width: 105px;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.barrier-arm {
+  width: 68px;
+  height: 6px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(90deg, #ff3b3b 0 10px, #ffffff 10px 20px);
+  transform-origin: left center;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.barrier-arm.open {
+  transform: rotate(-72deg);
+}
+
+.sensor-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(77, 142, 45, 0.28);
+  color: #9df576;
+}
+
+.sensor-pill.detect {
+  background: rgba(255, 194, 7, 0.28);
+  color: #ffe07d;
+}
+
+.sim-slot-card {
+  padding: 8px 6px;
+  border-radius: 8px;
+  border: 1.5px solid #4d8e2d;
+  background: rgba(77, 142, 45, 0.18);
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.sim-slot-card:hover {
+  transform: translateY(-2px);
+}
+
+.sim-slot-card.occupied {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.22);
+}
+
+.sim-meta {
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.iot-console {
+  height: 145px;
+  overflow-y: auto;
+  background: #141829;
+  color: #a5f3fc;
+  font-family: monospace;
+  font-size: 11px;
+}
+
+.iot-console div {
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 /* ==========================================================================
